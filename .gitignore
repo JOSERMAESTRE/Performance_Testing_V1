@@ -1,0 +1,7 @@
+# Archivos generados localmente que no deben versionarse
+logs/
+jmeter.log
+jmeter.log.*
+
+# Configuracion local del IDE
+.idea/

@@ -1,0 +1,49 @@
+EJERCICIO 1 - CONCLUSIONES
+Informe de Diagnóstico de Prueba de Carga
+Fecha: 12 de diciembre de 2026 | Herramienta: Apache JMeter 5.6.3 | Modelo abierto (Arrivals Thread Group)
+
+1. RESUMEN EJECUTIVO
+
+El servicio de inicio de sesión (POST /auth/login) de fakestoreapi.com sostuvo la carga de 20 peticiones por segundo durante la fase estable. La ejecución envió 2.620 peticiones en 140 segundos (20 de ramp-up y 120 de carga constante), todas con respuesta HTTP 201 y sin errores de autenticación. La tasa de error registrada fue del 0,27 % (7 peticiones) y el p95 se mantuvo en 747 ms.
+
+El criterio de tiempo máximo no se cumplió. Siete peticiones superaron los 1.500 ms y la más lenta llegó a 2.258 ms. En esas siete muestras el tiempo de conexión TCP/TLS estuvo entre 1.153 y 1.973 ms, mientras que el procesamiento interno del servicio se mantuvo entre 285 y 641 ms. Con el SLA definido como máximo por petición, el resultado global es FAIL, aunque el throughput y la tasa de error sí cumplen.
+
+2. OBJETIVO Y CONTEXTO
+
+Se realizó una prueba de carga al servicio de autenticación con Apache JMeter y un modelo de llegada continua (Arrivals Thread Group). El objetivo fue comprobar si POST /auth/login de fakestoreapi.com soporta al menos 20 peticiones por segundo, con un tiempo de respuesta máximo de 1,5 segundos y una tasa de error inferior al 3 %.
+
+La prueba se ejecutó el 12 de diciembre de 2026 entre las 00:32:20 y las 00:34:40 (hora de Colombia, UTC-5), desde un equipo con Windows 11, 12 núcleos (16 hilos) y conexión Wi-Fi, contra un servicio externo en internet.
+
+3. RESULTADOS CLAVE
+
+- Peticiones totales: 2.620
+- Duración: 140 segundos (20 s de ramp-up y 120 s de carga sostenida)
+- Throughput estable: 20,01 peticiones por segundo; 18,69 si se incluye el ramp-up
+- Tasa de error: 0,27 % (7 de 2.620 peticiones)
+- Peticiones dentro del umbral: 99,73 % (2.613)
+- Tiempo de respuesta:
+  * p50: 436 ms
+  * p90: 472 ms
+  * p95: 747 ms
+  * p99: 1.430 ms
+  * p99,9: 1.754 ms
+  * Máximo: 2.258 ms
+- Códigos de respuesta: 2.620 × HTTP 201 (100 %)
+- Concurrencia activa: mediana de 10 usuarios y máximo de 15
+
+4. HALLAZGO PRINCIPAL
+
+El 99,73 % de las peticiones terminó en 1,5 segundos o menos. Solo 7 peticiones superaron ese tiempo y coinciden con los 7 fallos de la aserción de duración; no hubo errores de credenciales ni respuestas 4xx o 5xx.
+
+- Cuando la conexión ya estaba abierta: las peticiones se completaron en torno a 400-500 ms en total, con un trabajo interno del servicio de aproximadamente 280-350 ms en la mayoría de los casos.
+- Cuando tocó abrir una conexión nueva: el handshake TCP/TLS tomó entre 1.153 y 1.973 ms en las 7 muestras lentas. El trabajo interno del servicio en esas mismas muestras fue de 285 a 641 ms.
+- Sin señales de degradación: no hubo respuestas 429, ni aumento progresivo de los tiempos, ni acumulación de colas durante la carga sostenida. La mediana se mantuvo en 436 ms.
+
+5. CONCLUSIÓN
+
+El servicio sostuvo la carga de 20 peticiones por segundo y respondió sin errores funcionales, pero no cumplió el criterio de tiempo máximo de 1,5 segundos: 7 de 2.620 peticiones (0,27 %) lo superaron. Esas muestras se explican principalmente por el costo de establecer la conexión desde el generador de carga, no por el procesamiento del login. Si el SLA se mantiene como máximo por petición, el resultado de esta ejecución es FAIL; el throughput y la tasa de error sí cumplen.
+
+6. RECOMENDACIONES
+
+- Repetir la prueba desde un generador en la misma región o red que el servicio, preferiblemente con conexión cableada, para separar la latencia de red de la del backend.
+- Ampliar el escenario con tramos crecientes de carga (20, 40, 80 y 120 peticiones por segundo) para identificar el punto de saturación del servicio.
